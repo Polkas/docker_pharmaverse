@@ -1,0 +1,10 @@
+.git
+.gitignore
+.github
+README.md
+LICENSE
+docker-compose.yml
+.DS_Store
+.env
+workspace/
+*.log
