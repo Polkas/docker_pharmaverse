@@ -51,7 +51,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
             type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,prefix={{branch}}-
+            type=sha,format=short
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
@@ -71,5 +71,8 @@ jobs:
       - name: Test the Docker image
         if: github.event_name == 'pull_request'
         run: |
-          docker run --rm ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:pr-${{ github.event.number }} R --version
-          docker run --rm ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:pr-${{ github.event.number }} R -e "library(admiral); packageVersion('admiral')"
+          TAG="pr-${{ github.event.pull_request.number }}"
+          IMAGE_LOWER=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
+          echo "Testing ${IMAGE_LOWER}:${TAG}"
+          docker run --rm "${IMAGE_LOWER}:${TAG}" R --version
+          docker run --rm "${IMAGE_LOWER}:${TAG}" R -e "library(admiral); packageVersion('admiral')"
