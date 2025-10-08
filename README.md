@@ -100,8 +100,6 @@ docker-compose up -d
 
 ---
 
----
-
 ## 📦 What's Included
 
 ### Base Image
