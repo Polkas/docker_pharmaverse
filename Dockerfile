@@ -5,12 +5,28 @@
 # Examples: 4.4.2, 4.4.1, 4.3.3, latest
 # See: https://rocker-project.org/images/versioned/rstudio.html
 
-FROM rocker/tidyverse:4.4.2
+FROM rocker/tidyverse:4.5.1
 
-LABEL maintainer="your-email@example.com"
-LABEL description="R environment with tidyverse and pharmaverse packages"
-LABEL org.opencontainers.image.version="1.0.0"
+# Build arguments for dynamic labeling
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION=dev
+
+# OCI-compliant labels with dynamic values
+LABEL org.opencontainers.image.created="${BUILD_DATE}"
+LABEL org.opencontainers.image.authors="Pharmaverse Community"
+LABEL org.opencontainers.image.url="https://pharmaverse.org"
+LABEL org.opencontainers.image.documentation="https://github.com/pharmaverse/docker_pharmaverse#readme"
 LABEL org.opencontainers.image.source="https://github.com/pharmaverse/docker_pharmaverse"
+LABEL org.opencontainers.image.version="${VERSION}"
+LABEL org.opencontainers.image.revision="${VCS_REF}"
+LABEL org.opencontainers.image.vendor="Pharmaverse"
+LABEL org.opencontainers.image.licenses="MIT"
+LABEL org.opencontainers.image.title="Pharmaverse Docker"
+LABEL org.opencontainers.image.description="R environment with tidyverse and pharmaverse packages for clinical trials"
+
+# Set R version for documentation
+ENV R_VERSION=4.5.1
 
 # Set working directory
 WORKDIR /home/rstudio
