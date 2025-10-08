@@ -68,6 +68,7 @@ docker run -d \
 ```
 
 Access at: **http://localhost:8787**
+
 - **Username:** `rstudio`
 - **Password:** `yourpassword` (what you set above)
 
