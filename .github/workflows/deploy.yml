@@ -1,0 +1,107 @@
+name: Deploy (Commit Message Trigger)
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  DEPLOY_TRIGGER: "[deploy]"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine deploy (scan all commit messages)
+        id: decide
+        run: |
+          echo "Scanning commit messages for trigger: ${DEPLOY_TRIGGER}"
+          found="false"
+          while IFS= read -r msg; do
+            printf '--- Commit message ---\n%s\n-----------------------\n' "$msg"
+            if printf '%s' "$msg" | grep -qi -- "$(printf '%s' "$DEPLOY_TRIGGER")"; then
+              found="true"
+              break
+            fi
+          done < <(jq -r '.commits[].message' "$GITHUB_EVENT_PATH")
+          echo "deploy=$found" >> "$GITHUB_OUTPUT"
+          if [ "$found" = "true" ]; then
+            echo "Trigger found → deployment ENABLED."
+          else
+            echo "Trigger NOT found → deployment DISABLED."
+          fi
+
+      - name: Stop early (no deploy)
+        if: steps.decide.outputs.deploy != 'true'
+        run: |
+          echo "Skipping build & push since no trigger phrase was found."
+        # Uncomment below if you still want to build (but not push) for visibility
+        # exit 0
+
+      - name: Set up Docker Buildx
+        if: steps.decide.outputs.deploy == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: steps.decide.outputs.deploy == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (deploy tags)
+        if: steps.decide.outputs.deploy == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            # A stable branch tag
+            type=raw,value=main
+            # Latest tag
+            type=raw,value=latest
+            # Short SHA tag
+            type=sha,format=short,prefix=sha-
+          labels: |
+            org.opencontainers.image.title=${{ github.repository }}
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Build & Push
+        if: steps.decide.outputs.deploy == 'true'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Show tags
+        if: steps.decide.outputs.deploy == 'true'
+        run: |
+          echo "Pushed tags:"
+          echo "${{ steps.meta.outputs.tags }}" | tr ' ' '\n'
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Deployment trigger: ${{ steps.decide.outputs.deploy }}"
+          echo "Job status: ${{ job.status }}"

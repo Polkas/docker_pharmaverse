@@ -1,0 +1,70 @@
+name: PR Build & Test
+
+on:
+  pull_request:
+    branches:
+      - main
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  pr-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract metadata (PR image tag only)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=pr   # pr-<number>
+          labels: |
+            org.opencontainers.image.title=${{ github.repository }}
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Build (no push, load locally)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+            # Keep single platform so we can --load
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Show generated tags
+        run: |
+          echo "PR Tags:"
+          echo "${{ steps.meta.outputs.tags }}" | tr ' ' '\n'
+
+      - name: Run tests
+        run: |
+          TAG="pr-${{ github.event.number }}"
+          IMG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${TAG}"
+          echo "Testing $IMG"
+          docker images | grep "${TAG}" || { echo "Image not loaded"; docker images; exit 1; }
+          docker run --rm "$IMG" R --version
+          # Add additional validation commands below
+          # docker run --rm "$IMG" R -q -e "sessionInfo()"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "PR check complete. Status: ${{ job.status }}"
