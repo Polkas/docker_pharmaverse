@@ -5,7 +5,7 @@
 # Examples: 4.4.2, 4.4.1, 4.3.3, latest
 # See: https://rocker-project.org/images/versioned/rstudio.html
 
-FROM rocker/tidyverse:4.4.2
+FROM rocker/tidyverse:4.5.1
 
 LABEL maintainer="your-email@example.com"
 LABEL description="R environment with tidyverse and pharmaverse packages"
