@@ -1,7 +1,10 @@
-name: PR Build & Test
+name: Check Docker Build
 
 on:
   pull_request:
+    branches:
+      - main
+  push:
     branches:
       - main
 
@@ -10,61 +13,75 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  pr-check:
+  check:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Extract metadata (PR image tag only)
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lowercase image name
+        id: image
+        run: |
+          echo "name=$(echo ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Extract metadata for PR
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ steps.image.outputs.name }}
           tags: |
-            type=ref,event=pr   # pr-<number>
-          labels: |
-            org.opencontainers.image.title=${{ github.repository }}
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            type=ref,event=pr,prefix=pr-
+            type=ref,event=branch
+            type=sha,format=short,prefix=sha-
 
-      - name: Build (no push, load locally)
+      - name: Build and push (for testing)
         uses: docker/build-push-action@v5
         with:
           context: .
-            # Keep single platform so we can --load
           platforms: linux/amd64
-          push: false
-          load: true
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Show generated tags
+      - name: Test Docker Image
         run: |
-          echo "PR Tags:"
-          echo "${{ steps.meta.outputs.tags }}" | tr ' ' '\n'
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            TAG="pr-${{ github.event.pull_request.number }}"
+          else
+            TAG="${GITHUB_REF#refs/heads/}"
+          fi
+          
+          echo "Testing ${{ steps.image.outputs.name }}:${TAG}"
+          docker run --rm "${{ steps.image.outputs.name }}:${TAG}" R --version
+          docker run --rm "${{ steps.image.outputs.name }}:${TAG}" R -e "library(admiral); packageVersion('admiral')"
+          docker run --rm "${{ steps.image.outputs.name }}:${TAG}" R -e "library(rtables); packageVersion('rtables')"
+          docker run --rm "${{ steps.image.outputs.name }}:${TAG}" R -e "library(tern); packageVersion('tern')"
 
-      - name: Run tests
+      - name: Show built tags
         run: |
-          TAG="pr-${{ github.event.number }}"
-          IMG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${TAG}"
-          echo "Testing $IMG"
-          docker images | grep "${TAG}" || { echo "Image not loaded"; docker images; exit 1; }
-          docker run --rm "$IMG" R --version
-          # Add additional validation commands below
-          # docker run --rm "$IMG" R -q -e "sessionInfo()"
+          echo "Built and pushed tags:"
+          echo "${{ steps.meta.outputs.tags }}" | tr ' ' '\n'
 
       - name: Summary
         if: always()
         run: |
-          echo "PR check complete. Status: ${{ job.status }}"
+          echo "Event: ${{ github.event_name }}"
+          echo "Ref: ${{ github.ref }}"
+          echo "Image: ${{ steps.image.outputs.name }}"
+          echo "Job status: ${{ job.status }}"
