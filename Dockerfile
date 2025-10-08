@@ -1,10 +1,16 @@
 # Pharmaverse Docker Image
 # Based on rocker/tidyverse with additional pharmaverse packages
+# 
+# Rocker versioning: The tag corresponds to the R version
+# Examples: 4.4.2, 4.4.1, 4.3.3, latest
+# See: https://rocker-project.org/images/versioned/rstudio.html
 
-FROM rocker/tidyverse:latest
+FROM rocker/tidyverse:4.4.2
 
 LABEL maintainer="your-email@example.com"
 LABEL description="R environment with tidyverse and pharmaverse packages"
+LABEL org.opencontainers.image.version="1.0.0"
+LABEL org.opencontainers.image.source="https://github.com/pharmaverse/docker_pharmaverse"
 
 # Set working directory
 WORKDIR /home/rstudio
@@ -45,6 +51,8 @@ RUN install2.r --error --skipinstalled -n -1 \
     rtables \
     sdtmchecks \
     teal \
+    teal.modules.clinical \
+    teal.modules.general \
     tern \
     tfrmt \
     tfrmtbuilder \
@@ -64,7 +72,7 @@ RUN R -e "installed_packages <- installed.packages()[,1]; \
     'clinify', 'connector', 'covtracer', 'datacutr', 'datasetjson', 'diffdf', \
     'ggsurvfit', 'gridify', 'gtsummary', 'logrx', 'metacore', 'metatools', \
     'pharmaRTF', 'pharmaverseadam', 'pharmaverseraw', 'pharmaversesdtm', 'pkglite', \
-    'rhino', 'riskmetric', 'rlistings', 'rtables', 'sdtmchecks', 'teal', 'tern', \
+    'rhino', 'riskmetric', 'rlistings', 'rtables', 'sdtmchecks', 'teal', 'teal.modules.clinical', 'teal.modules.general', 'tern', \
     'tfrmt', 'tfrmtbuilder', 'tidyCDISC', 'tidytlg', 'Tplyr', 'whirl', 'xportr'); \
     missing <- setdiff(pharmaverse_packages, installed_packages); \
     if(length(missing) > 0) { \

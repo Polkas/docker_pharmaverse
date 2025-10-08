@@ -2,7 +2,8 @@
   "name": "Pharmaverse R Development",
   
   // Use pre-built image from GitHub Container Registry
-  "image": "ghcr.io/polkas/docker_pharmaverse:latest",
+  // Image will be automatically pulled from ghcr.io/<org>/<repo>:latest
+  "image": "ghcr.io/pharmaverse/docker_pharmaverse:latest",
   
   "features": {
     "ghcr.io/devcontainers/features/git:1": {},
