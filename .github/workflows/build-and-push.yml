@@ -57,7 +57,10 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
+          # Only push on tag events, not PRs
           push: ${{ github.event_name != 'pull_request' }}
+          # Load image locally for PR testing
+          load: ${{ github.event_name == 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -68,11 +71,15 @@ jobs:
             VCS_REF=${{ github.sha }}
             VERSION=${{ github.ref_name }}
 
-      - name: Test the Docker image
+      - name: Test Docker image (PR only)
         if: github.event_name == 'pull_request'
         run: |
-          TAG="pr-${{ github.event.pull_request.number }}"
+          # Find the tag that was built (pr-X)
+          TAG=$(echo "${{ steps.meta.outputs.tags }}" | grep -oP 'pr-\d+' | head -1)
           IMAGE_LOWER=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
-          echo "Testing ${IMAGE_LOWER}:${TAG}"
+          echo "Testing locally built image: ${IMAGE_LOWER}:${TAG}"
+          docker run --rm "${IMAGE_LOWER}:${TAG}" R --version
+          docker run --rm "${IMAGE_LOWER}:${TAG}" R -e "library(admiral); packageVersion('admiral')"
+          docker run --rm "${IMAGE_LOWER}:${TAG}" R -e "library(rtables)"
           docker run --rm "${IMAGE_LOWER}:${TAG}" R --version
           docker run --rm "${IMAGE_LOWER}:${TAG}" R -e "library(admiral); packageVersion('admiral')"
